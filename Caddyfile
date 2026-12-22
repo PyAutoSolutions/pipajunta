@@ -1,0 +1,13 @@
+{
+	admin off
+	auto_https off
+}
+:{$PORT:8080} {
+	root * /srv
+	encode zstd gzip
+	header X-Content-Type-Options nosniff
+	header Referrer-Policy strict-origin-when-cross-origin
+	@fijos path /voces/* /sonidos/* /fotos/* /vendor/*
+	header @fijos Cache-Control "public, max-age=86400"
+	file_server
+}
