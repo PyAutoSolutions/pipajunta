@@ -1,0 +1,45 @@
+// Registro: la bitácora del agua de tu casa y la entrega firmada.
+import { avisar, compartirImagen, descargar, guardado, h, icono, litros, numero, plural, s } from "../util.js";
+import { boton, cambiar } from "../nucleo.js";
+import { bola, liston } from "../graficas.js";
+
+export function bitacora() {
+  let x = guardado.leer("bitacora", []); if (!Array.isArray(x)) x = [];
+  const lugar = h("div"), l = h("input", { type: "number", id: "b-l", min: "0", max: "100000", inputmode: "numeric", placeholder: "850" }), f = h("input", { type: "date", id: "b-f" }), tipo = h("select", { id: "b-t" }, h("option", { value: "nivel" }, "Lo que hay"), h("option", { value: "pipa" }, "Llegó una pipa"));
+  const hoyISO = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }; f.value = hoyISO();
+  const guardar = () => { x.sort((a, b) => a.f.localeCompare(b.f)); x = x.slice(-365); guardado.poner("bitacora", x); pintar(); };
+  function pintar() {
+    const niv = x.filter((r) => r.t === "nivel"), dias = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+    let gasto = 0, tiempo = 0; for (let i = 1; i < niv.length; i++) { const a = niv[i - 1], b = niv[i], d = dias(a.f, b.f), entro = x.filter((r) => r.t === "pipa" && r.f > a.f && r.f <= b.f).reduce((t, r) => t + r.l, 0), g = a.l + entro - b.l; if (d > 0 && g >= 0) { gasto += g; tiempo += d; } }
+    const dia = tiempo ? gasto / tiempo : 0, u = niv.at(-1), q = dia && u ? u.l / dia : 0;
+    let graf = null;
+    if (niv.length > 1) { const W = 640, H = 220, a = niv[0].f, t = Math.max(dias(a, niv.at(-1).f), 1), m = Math.max(...niv.map((r) => r.l), 1), p = niv.map((r) => [24 + (dias(a, r.f) / t) * (W - 48), 20 + (1 - r.l / m) * (H - 56)]); graf = h("figure", { class: "grafica-estudio" }, s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": `De ${litros(niv[0].l)} a ${litros(u.l)}` }, liston(p, H - 36), p.map((c, i) => bola(c[0], c[1], 8, `${niv[i].f}: ${litros(niv[i].l)}`)), s("text", { x: 24, y: H - 10, class: "nombre", "text-anchor": "start" }, niv[0].f), s("text", { x: W - 24, y: H - 10, class: "nombre", "text-anchor": "end" }, u.f))); }
+    cambiar(lugar, x.length ? [h("p", { class: "resultado-estudio" }, dia ? `Gastas ${litros(dia)} al día` : `Tienes ${litros(u?.l ?? 0)}`), h("p", {}, dia ? `Te alcanza para ${plural(Math.floor(q), "día", "días")} desde tu última medida.` : "Con dos medidas de días distintos se calcula tu gasto."), graf,
+      h("ul", { class: "lista-bitacora" }, [...x].reverse().slice(0, 12).map((r) => h("li", {}, icono(r.t === "pipa" ? "pipa" : "gota"), h("span", {}, h("strong", {}, `${r.t === "pipa" ? "+" : ""}${numero(r.l)} L`), ` ${new Date(`${r.f}T12:00`).toLocaleDateString("es-MX", { day: "numeric", month: "short", year: "numeric" })}`), h("button", { type: "button", class: "cerrar", "aria-label": "Quitar este registro", onclick: () => { x.splice(x.indexOf(r), 1); guardar(); } }, icono("equis"))))),
+      h("div", { class: "botones" }, boton("Excel", () => descargar("bitacora-agua.csv", new Blob(["﻿Fecha,Tipo,Litros\r\n" + x.map((r) => `${r.f},${r.t === "pipa" ? "Llegó pipa" : "Nivel"},${r.l}`).join("\r\n")], { type: "text/csv" })), "chico", icono("bajar")), boton("Respaldo", () => descargar("bitacora-agua.json", new Blob([JSON.stringify(x)], { type: "application/json" })), "chico", icono("candado")))] : h("p", { class: "entrada" }, "Anota cuánta agua tienes hoy. Con dos medidas sabrás cuánto gastas y cuándo se te acaba."));
+  }
+  const cargar = h("input", { type: "file", accept: "application/json", id: "b-a", class: "oculto" });
+  cargar.addEventListener("change", async () => { try { const d = JSON.parse(await cargar.files[0].text()); if (!Array.isArray(d)) throw 0; const bien = d.filter((r) => /^\d{4}-\d\d-\d\d$/.test(r?.f) && ["nivel", "pipa"].includes(r.t) && r.l >= 0 && r.l <= 1e5).map(({ f: a, t, l: c }) => ({ f: a, t, l: Number(c) })); x = [...x, ...bien.filter((r) => !x.some((q) => q.f === r.f && q.t === r.t && q.l === r.l))]; guardar(); avisar(`Se agregaron ${plural(bien.length, "registro", "registros")}.`, "bien"); } catch { avisar("Ese archivo no es un respaldo de la bitácora.", "mal"); } cargar.value = ""; });
+  pintar();
+  return { el: h("div", { class: "ancho herramienta-estudio" }, h("div", { class: "cabeza-estudio" }, h("h1", {}, "Bitácora del agua"), h("p", { class: "entrada" }, "Anota tus niveles y las pipas que llegan. Todo se queda en este aparato.")), h("div", { class: "dos-estudio" }, h("section", { class: "tarjeta" }, h("form", { onsubmit: (e) => { e.preventDefault(); const n = Number(l.value); if (l.value === "" || !(n >= 0 && n <= 1e5) || !f.value) { avisar("Escribe los litros y la fecha.", "mal"); return; } x.push({ f: f.value, t: tipo.value, l: n }); l.value = ""; guardar(); } }, h("div", { class: "campo" }, h("label", { for: "b-t" }, "¿Qué anotas?"), tipo), h("div", { class: "campo" }, h("label", { for: "b-l" }, "Litros"), l), h("div", { class: "campo" }, h("label", { for: "b-f" }, "Fecha"), f), h("button", { type: "submit", class: "boton principal" }, "Anotar")), h("label", { class: "boton chico", for: "b-a" }, icono("deshacer"), "Recuperar un respaldo"), cargar), h("section", { class: "tarjeta" }, lugar))) };
+}
+
+const REVISA = ["El agua llegó clara y sin olor", "Se midió el nivel antes y después", "La manguera estaba limpia", "Los litros coinciden con lo pedido"];
+export function entrega() {
+  const c = h("canvas", { class: "firma", width: "900", height: "320", role: "img", "aria-label": "Espacio para firmar con el dedo" }), g = c.getContext("2d"); let traza = false, firmo = false;
+  const p = (e) => { const r = c.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 900, ((e.clientY - r.top) / r.height) * 320]; };
+  c.addEventListener("pointerdown", (e) => { traza = true; firmo = true; c.setPointerCapture(e.pointerId); g.beginPath(); g.moveTo(...p(e)); }); c.addEventListener("pointermove", (e) => { if (!traza) return; g.lineWidth = 5; g.lineCap = g.lineJoin = "round"; g.strokeStyle = "#10262E"; g.lineTo(...p(e)); g.stroke(); }); c.addEventListener("pointerup", () => (traza = false));
+  const campo = (id, t, v, tipo = "text") => { const i = h("input", { type: tipo, id, maxlength: "60" }); i.value = v; return [h("div", { class: "campo" }, h("label", { for: id }, t), i), i]; };
+  const [a, casa] = campo("en-c", "Casa o domicilio", ""), [b, lt] = campo("en-l", "Litros recibidos", "2000", "number"), [d, quien] = campo("en-q", "Quién recibe", ""), [e2, pip] = campo("en-p", "Pipa o placas", "");
+  const checks = REVISA.map((t, i) => { const k = h("input", { type: "checkbox", id: `en-${i}` }); return [h("label", { class: "marca-lista", for: k.id }, k, t), k, t]; });
+  async function hacer() {
+    if (!firmo) throw new Error("Falta la firma de quien recibe.");
+    const o = document.createElement("canvas"), W = (o.width = 1080), H = (o.height = 1350), x = o.getContext("2d"); await document.fonts.ready;
+    x.fillStyle = "#fff"; x.fillRect(0, 0, W, H); x.fillStyle = "#10262E"; x.fillRect(0, 0, W, 190); x.fillStyle = "#fff"; x.font = "700 76px 'Barlow Condensed'"; x.fillText("Constancia de entrega", 64, 100); x.font = "400 34px Barlow"; x.fillText(new Date().toLocaleString("es-MX", { dateStyle: "long", timeStyle: "short" }), 64, 152);
+    let y = 270; for (const [k, v] of [["Domicilio", casa.value], ["Litros recibidos", numero(Number(lt.value) || 0)], ["Pipa", pip.value], ["Recibe", quien.value]]) { x.fillStyle = "#47606A"; x.font = "400 32px Barlow"; x.fillText(k, 64, y); x.fillStyle = "#10262E"; x.font = "600 40px Barlow"; x.fillText(v || "Sin dato", 400, y, 620); x.fillStyle = "#C5D3D8"; x.fillRect(64, y + 26, W - 128, 2); y += 84; }
+    y += 14; for (const [, k, t] of checks) { x.fillStyle = k.checked ? "#16794A" : "#C2362B"; x.font = "600 34px Barlow"; x.fillText(k.checked ? "Sí" : "No", 64, y); x.fillStyle = "#10262E"; x.font = "400 34px Barlow"; x.fillText(t, 140, y); y += 56; }
+    x.drawImage(c, 90, y + 10, 900, 320); x.fillStyle = "#10262E"; x.fillRect(140, y + 300, 800, 3); x.font = "400 30px Barlow"; x.textAlign = "center"; x.fillText(`Firma de ${quien.value || "quien recibe"}`, W / 2, y + 345);
+    await compartirImagen("constancia-entrega.png", await new Promise((r) => o.toBlob(r, "image/png")), "Constancia de entrega");
+  }
+  return { el: h("div", { class: "ancho herramienta-estudio" }, h("div", { class: "cabeza-estudio" }, h("h1", {}, "Entrega firmada"), h("p", { class: "entrada" }, "Para una pipa de verdad: revisa, firma con el dedo y guarda la constancia como imagen.")), h("div", { class: "dos-estudio" }, h("section", { class: "tarjeta" }, a, b, d, e2, h("div", {}, checks.map((k) => k[0]))), h("section", { class: "tarjeta" }, h("h2", {}, "Firma"), c, h("div", { class: "botones" }, boton("Borrar la firma", () => { g.clearRect(0, 0, 900, 320); firmo = false; }, "chico", icono("deshacer")), boton("Guardar la constancia", hacer, "principal", icono("bajar"))), h("p", { class: "nota" }, "Se arma en tu aparato y no se manda a ningún servidor.")))) };
+}

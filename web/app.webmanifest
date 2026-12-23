@@ -1,0 +1,21 @@
+{
+  "name": "PipaJunta",
+  "short_name": "PipaJunta",
+  "description": "Una pipa, varias casas, cada quien paga sus litros.",
+  "lang": "es-MX",
+  "id": "/",
+  "start_url": "/viaje",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F3F7F8",
+  "theme_color": "#10262E",
+  "icons": [
+    { "src": "/estatico/icono-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/estatico/icono-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/estatico/icono-borde.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Pedir agua", "url": "/pedir" },
+    { "name": "Panel del pipero", "url": "/pipero" }
+  ]
+}
